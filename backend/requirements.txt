@@ -1,0 +1,28 @@
+fastapi>=0.110.0
+uvicorn[standard]>=0.27.0
+google-cloud-storage>=2.14.0
+google-cloud-documentai>=2.24.0
+google-cloud-aiplatform>=1.42.0
+asyncpg>=0.29.0
+sqlalchemy[asyncio]>=2.0.0
+pgvector>=0.3.0
+python-dotenv>=1.0.0
+# Cloud SQL Auth Connector (replaces raw TCP for Cloud Run deployments)
+cloud-sql-python-connector>=1.4.0
+pg8000>=1.30.0
+psycopg2-binary>=2.9.0
+
+
+# LlamaIndex
+llama-index-core>=0.10.0
+llama-index-embeddings-vertex>=0.1.0
+llama-index-llms-vertex>=0.1.0
+llama-index-readers-file>=0.1.0
+llama-index-vector-stores-postgres>=0.1.0
+PyMuPDF>=1.23.0          # provides the 'fitz' module used by PyMuPDFReader
+
+
+# LangChain — pinned to 0.3.x (1.0+ removed AgentExecutor)
+langchain>=0.3.0,<1.0.0
+langchain-core>=0.3.0,<1.0.0
+langchain-google-vertexai>=2.0.0,<3.0.0

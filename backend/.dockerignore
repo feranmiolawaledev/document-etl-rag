@@ -1,0 +1,40 @@
+# Python runtime artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.so
+*.egg
+*.egg-info/
+
+# Virtual environments — never ship these, Cloud Run installs from requirements.txt
+venv/
+.venv/
+env/
+
+# Secrets — injected via Cloud Run Secret Manager at runtime
+.env
+.env.*
+!.env.example
+
+# Version control
+.git/
+.gitignore
+
+# Local test artifacts and scratch files
+*.pdf
+test/
+test_*.py
+res.json
+res.md
+
+# Development tooling noise
+.pyre_configuration
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+
+# macOS filesystem metadata
+.DS_Store

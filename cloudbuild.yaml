@@ -1,0 +1,75 @@
+# ── Cloud Build Pipeline: FastAPI RAG Backend ─────────────────────────────────
+# Required IAM roles for the Cloud Build service account:
+#   - roles/run.admin
+#   - roles/iam.serviceAccountUser
+#   - roles/logging.logWriter
+#   - roles/secretmanager.secretAccessor
+#   - roles/artifactregistry.admin
+#
+# Pre-requisite: create the Artifact Registry repo once:
+#   gcloud artifacts repositories create equity-rag-api \
+#     --repository-format=docker --location=us-central1
+#
+# Substitution variables (_CLOUDSQL_INSTANCE, _DB_NAME, _DB_USER) are configured
+# in the Cloud Build trigger settings — not committed to source control.
+
+substitutions:
+  _REGION: us-central1
+  _SERVICE_NAME: equity-rag-api
+  _DB_NAME: rag_db
+  _DB_USER: postgres
+  # Set in Cloud Build trigger UI (not here — keeps infra IDs out of source control):
+  #   _CLOUDSQL_INSTANCE: PROJECT:REGION:INSTANCE_NAME
+
+steps:
+  # ── Step 1: Build ────────────────────────────────────────────────────────────
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build'
+    dir: 'backend'
+    args:
+      - 'build'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}'
+      - '-t'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+      - '.'
+
+  # ── Step 2: Push to Artifact Registry ────────────────────────────────────────
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'push'
+    waitFor: ['build']
+    args:
+      - 'push'
+      - '--all-tags'
+      - 'us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}'
+
+  # ── Step 3: Deploy to Cloud Run ───────────────────────────────────────────────
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    id: 'deploy'
+    waitFor: ['push']
+    entrypoint: gcloud
+    args:
+      - 'run'
+      - 'deploy'
+      - '${_SERVICE_NAME}'
+      - '--image=us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+      - '--region=${_REGION}'
+      - '--platform=managed'
+      - '--allow-unauthenticated'
+      - '--min-instances=0'
+      - '--max-instances=10'
+      - '--memory=2Gi'
+      - '--cpu=2'
+      - '--set-env-vars=GCP_PROJECT_ID=$PROJECT_ID,VERTEX_LOCATION=us-central1,EMBEDDING_MODEL_NAME=text-embedding-004,DB_HOST=/cloudsql/${_CLOUDSQL_INSTANCE},DB_PORT=5432,DB_NAME=${_DB_NAME},DB_USER=${_DB_USER}'
+      - '--set-secrets=DB_PASS=DB_PASS:latest,BACKEND_API_SECRET=BACKEND_API_SECRET:latest'
+      - '--add-cloudsql-instances=${_CLOUDSQL_INSTANCE}'
+
+images:
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}'
+  - 'us-central1-docker.pkg.dev/$PROJECT_ID/${_SERVICE_NAME}/${_SERVICE_NAME}:$COMMIT_SHA'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: 'E2_HIGHCPU_8'
+
+timeout: '1200s'
